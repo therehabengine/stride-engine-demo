@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-T8FaE7d3oMgEBtn94W+OfHGcRkdW5B4r+lDWTBhzHgY='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stride Engine · Offline demo</title>
+<style>:root{--ink:#22254c;--accent:#d4f57c}
+
+*{box-sizing:border-box}body{margin:auto;max-width:1040px;padding:0 5% 32px;background:#f5f5ef;color:#142d29;font:16px/1.5 system-ui}
+header,nav,label,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}header{padding:24px 0;border-bottom:1px solid #cdd6cd;font-size:20px;letter-spacing:-.6px}
+small,aside span{font: bold 12px monospace;letter-spacing:1px;text-transform:uppercase}
+header b:before{content:"";display:inline-block;background:var(--ink);width:20px;height:16px;transform:skew(-25deg);border-right:5px solid var(--accent);margin-right:12px}
+h1{font-size:clamp(36px,6vw,60px);line-height:1.06;letter-spacing:-.055em;margin:12px 0 26px}h2{font-size:21px;letter-spacing:-.6px;margin:0 0 16px}
+nav{margin:34px 0 8px;flex-wrap:wrap}main{display:grid;grid-template-columns:1.5fr 1fr;gap:18px}
+section,aside{border-radius:22px;padding:clamp(20px,3vw,34px);background:white}
+aside{background:var(--ink);color:white}aside strong{display:block;color:var(--accent);font-size:54px;letter-spacing:-3px;line-height:1.35}
+button,select{font:inherit;font-size:14px;font-weight:650;border:1px solid #c7cec8;border-radius:10px;background:white;color:inherit;padding:10px 13px;cursor:pointer}
+button:hover,select:hover{box-shadow:0 0 0 2px #90aca9}
+button[aria-pressed=true]{background:var(--ink);color:white}aside button,aside select{color:var(--ink);width:100%;margin-top:10px;border:0}
+aside button{background:var(--accent);padding:14px}
+label,.row{padding:13px 0;border-top:1px solid #e8ece7;cursor:pointer}
+input{width:21px;height:21px;accent-color:var(--ink)}input[type=range]{width:100%;margin:10px 0}
+progress{width:100%;accent-color:var(--accent)}footer,p{font-size:14px}footer{margin-top:24px;color:#50645d}
+#chart{display:flex;gap:6px;height:128px;margin:18px 0;align-items:end}
+#chart div{flex:1;text-align:center;font-size:12px}i{display:block;background:var(--accent);border-radius:5px;margin:5px auto;width:80%}
+[hidden]{display:none}output{font-weight:bold}
+@media(max-width:720px){main{grid-template-columns:1fr}header{font-size:17px}header small{font-size:10px}}
+</style></head>
+<body><header><b>Stride Engine</b><small>Offline demo</small></header>
+
+<nav><small>Run planner · Sample week</small><button id="reset">Reset week</button></nav>
+<h1>Build your running week</h1>
+<main><section><h2>Weekly schedule</h2>
+<label for="volume">Distance <output id="km"></output></label>
+<input type="range" min="6" max="42" value="24" id="volume" aria-label="Weekly kilometres">
+<div id="days"></div></section>
+<aside><span>Planned distance</span><strong id="total"></strong><div id="chart" aria-hidden="true"></div>
+<p role="status" id="summary"></p><button id="log">Log next run</button><p id="logged"></p></aside></main>
+
+<footer>Fictional data only · No medical or training advice · Refresh to clear changes</footer>
+<script>
+const $ = id => document.getElementById(id);
+const names = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+let selected, completed;
+function reset(){
+  selected = [true,false,true,false,false,true,false];
+  $('volume').value = 24;
+  updatePlan();
+}
+function updatePlan(){
+  completed = 0;
+  render();
+}
+function render(){
+  const distance = Number($('volume').value);
+  const count = selected.filter(Boolean).length;
+  const base = count ? Math.floor(distance*10/count) : 0;
+  let remainder = distance*10-base*count, position = 0, logged = 0;
+  $('days').replaceChildren();
+  $('chart').replaceChildren();
+  names.forEach((name,i)=>{
+    const units = selected[i] ? base + Number(remainder-- > 0) : 0;
+    const done = selected[i] && position++ < completed;
+    if(done) logged += units;
+    const label = document.createElement('label');
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.checked = selected[i];
+    box.onchange = () => {selected[i] = box.checked; updatePlan(); $('days').children[i].firstChild.focus();};
+    const text = document.createElement('b');
+    text.textContent = units ? (done ? '✓ ' : '')+units/10+' km' : 'Rest';
+    label.append(box,name,text);
+    $('days').append(label);
+    const bar = document.createElement('div');
+    const fill = document.createElement('i');
+    fill.style.height = (units ? 85*units/(base+1) : 2)+'px';
+    bar.append(units/10,fill,name.slice(0,2));
+    $('chart').append(bar);
+  });
+  $('km').textContent = distance+' km';
+  $('total').textContent = (count ? distance : 0)+' km';
+  $('summary').textContent = count ? count+' run days · '+(7-count)+' rest days' : 'Select at least one day.';
+  $('log').disabled = completed === count;
+  $('log').textContent = !count ? 'No runs planned' : completed === count ? 'Week complete' : 'Log next run';
+  $('logged').textContent = logged/10+' km logged. Editing the plan resets the log.';
+}
+$('volume').oninput = updatePlan;
+$('reset').onclick = reset;
+$('log').onclick = () => {completed++; render();};
+reset();
+</script></body></html>
